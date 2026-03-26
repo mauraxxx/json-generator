@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多图语义改写 · JSON 配置生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+  .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px 32px; }
+  .header h1 { font-size: 22px; font-weight: 600; }
+  .header p { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+  .section { background: white; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 15px; font-weight: 600; color: #374151; display: flex; align-items: center; gap: 8px; }
+  .section-title .badge { background: #667eea; color: white; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+
+  .image-card { background: #f8f9ff; border: 1px solid #e5e7ff; border-radius: 10px; padding: 16px; margin-bottom: 12px; position: relative; }
+  .image-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .image-card-title { font-size: 13px; font-weight: 600; color: #667eea; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: #6b7280; margin-bottom: 4px; }
+  .field input, .field textarea, .field select { width: 100%; border: 1px solid #d1d5db; border-radius: 7px; padding: 8px 10px; font-size: 13px; color: #1a1a2e; background: white; transition: border-color 0.2s; font-family: inherit; }
+  .field input:focus, .field textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.1); }
+  .field textarea { resize: vertical; min-height: 72px; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+  .toggle-row { display: flex; align-items: center; gap: 10px; }
+  .toggle { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: #d1d5db; border-radius: 22px; transition: 0.2s; }
+  .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.2s; }
+  input:checked + .slider { background: #667eea; }
+  input:checked + .slider:before { transform: translateX(16px); }
+  .toggle-label { font-size: 13px; color: #374151; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
+  .btn-primary { background: #667eea; color: white; }
+  .btn-primary:hover { background: #5a67d8; }
+  .btn-danger { background: #fee2e2; color: #ef4444; }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-ghost { background: #f3f4f6; color: #374151; }
+  .btn-ghost:hover { background: #e5e7eb; }
+  .btn-success { background: #059669; color: white; }
+  .btn-success:hover { background: #047857; }
+
+  .output-section { background: #1a1a2e; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+  .output-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .output-title { font-size: 13px; font-weight: 600; color: #a5b4fc; }
+  .output-box { background: #0f0f1a; border-radius: 8px; padding: 14px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: #86efac; line-height: 1.6; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; }
+  .output-box.empty { color: #4b5563; font-style: italic; }
+
+  .copy-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; background: #312e81; color: #a5b4fc; border: 1px solid #4338ca; border-radius: 6px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .copy-btn:hover { background: #3730a3; }
+  .copy-btn.copied { background: #065f46; color: #6ee7b7; border-color: #059669; }
+
+  .hint { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+
+  .add-btn { width: 100%; padding: 12px; border: 2px dashed #c7d2fe; border-radius: 10px; background: #f5f3ff; color: #667eea; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .add-btn:hover { background: #ede9fe; border-color: #667eea; }
+
+  .divider { height: 1px; background: #e5e7eb; margin: 16px 0; }
+
+  .action-bar { display: flex; gap: 10px; justify-content: center; padding: 8px 0 24px; }
+
+  .tag { display: inline-block; background: #ede9fe; color: #7c3aed; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 500; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>多图语义改写 · JSON 配置生成器</h1>
+  <p>填写各图配置，自动生成 images_config / video_config JSON，直接粘贴到工具输入框</p>
+</div>
+
+<div class="container">
+
+  <!-- 图片配置 -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">
+        图片配置
+        <span class="badge" id="imageCountBadge">0 张</span>
+      </div>
+    </div>
+
+    <div id="imageList"></div>
+
+    <button class="add-btn" onclick="addImage()">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      添加一张图
+    </button>
+  </div>
+
+  <!-- 视频配置 -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">视频配置 <span class="tag">可选</span></div>
+      <label class="toggle">
+        <input type="checkbox" id="videoEnabled" onchange="toggleVideo(this.checked)">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div id="videoFields" style="display:none;">
+      <div class="field">
+        <label>视频默认 Prompt</label>
+        <textarea id="videoPrompt" placeholder="Smooth camera pan from product to model, 5 seconds" oninput="generate()"></textarea>
+      </div>
+      <div class="field-row-3">
+        <div class="field">
+          <label>视频起始帧使用 image 编号</label>
+          <input type="text" id="firstFrame" placeholder="如 1" oninput="generate()">
+          <div class="hint">对应 images_config 的第几张图</div>
+        </div>
+        <div class="field">
+          <label>视频尾帧使用 image 编号</label>
+          <input type="text" id="endFrame" placeholder="如 2" oninput="generate()">
+        </div>
+        <div class="field">
+          <label>视频涉及用户图（如 1,2）</label>
+          <input type="text" id="userPicToVideo" placeholder="如 1,2" oninput="generate()">
+          <div class="hint">对应 user_pics 的位置</div>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle">
+          <input type="checkbox" id="videoAllow" checked onchange="generate()">
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-label">允许改写视频 Prompt（allow_modify）</span>
+      </div>
+    </div>
+
+    <div id="videoDisabledHint" style="color:#9ca3af;font-size:13px;">开启后填写视频配置</div>
+  </div>
+
+  <!-- 用户图说明 -->
+  <div class="section">
+    <div class="section-title" style="margin-bottom:10px;">user_pics 填写说明</div>
+    <p style="font-size:13px;color:#6b7280;line-height:1.7;">
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;">user_pics</code> 直接填竖线分隔的 URL 字符串，空槽位留空：<br>
+      <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;display:inline-block;margin-top:6px;">https://img1.com/a.jpg|https://img2.com/b.jpg||https://img3.com/c.jpg</code><br>
+      <span style="font-size:12px;margin-top:4px;display:block;">上面表示：用户图1、用户图2有值，用户图3为空，用户图4有值</span>
+    </p>
+  </div>
+
+  <!-- 生成结果 -->
+  <div class="output-section">
+    <div class="output-header">
+      <span class="output-title">images_config（粘贴到工具输入框）</span>
+      <button class="copy-btn" id="copyImages" onclick="copyOutput('imagesOutput', 'copyImages')">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        复制
+      </button>
+    </div>
+    <div class="output-box empty" id="imagesOutput">（尚未添加图片）</div>
+  </div>
+
+  <div class="output-section" id="videoOutputSection" style="display:none;">
+    <div class="output-header">
+      <span class="output-title">video_config（粘贴到工具输入框）</span>
+      <button class="copy-btn" id="copyVideo" onclick="copyOutput('videoOutput', 'copyVideo')">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        复制
+      </button>
+    </div>
+    <div class="output-box" id="videoOutput"></div>
+  </div>
+
+</div>
+
+<script>
+let images = [];
+let imageIdCounter = 0;
+
+function addImage() {
+  const id = ++imageIdCounter;
+  images.push({ id });
+  renderImages();
+  generate();
+}
+
+function removeImage(id) {
+  images = images.filter(img => img.id !== id);
+  renderImages();
+  generate();
+}
+
+function renderImages() {
+  const list = document.getElementById('imageList');
+  document.getElementById('imageCountBadge').textContent = images.length + ' 张';
+
+  list.innerHTML = images.map((img, idx) => `
+    <div class="image-card" id="card-${img.id}">
+      <div class="image-card-header">
+        <span class="image-card-title">📷 image_${idx + 1}</span>
+        <button class="btn btn-danger" onclick="removeImage(${img.id})" style="padding:5px 10px;font-size:12px;">移除</button>
+      </div>
+
+      <div class="field">
+        <label>默认 Prompt <span style="color:#ef4444;">*</span></label>
+        <textarea id="dp-${img.id}" placeholder='{"subject":"...","background":"..."}  或自然语言描述' oninput="generate()" rows="3"></textarea>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>参考图 URL（多张用 | 分隔）</label>
+          <input type="text" id="ru-${img.id}" placeholder="https://xxx.jpg|https://yyy.jpg" oninput="generate()">
+          <div class="hint">该图槽位的上传参考图</div>
+        </div>
+        <div class="field">
+          <label>依赖哪张图的生成结果</label>
+          <input type="text" id="dep-${img.id}" placeholder="如 1（依赖 image_1 的输出）" oninput="generate()">
+          <div class="hint">不依赖则留空</div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>参考用户图编号（如 1,2）</label>
+          <input type="text" id="upf-${img.id}" placeholder="如 1,2" oninput="generate()">
+          <div class="hint">引用 user_pics 的第几张</div>
+        </div>
+        <div class="field" style="display:flex;align-items:flex-end;padding-bottom:2px;">
+          <div class="toggle-row">
+            <label class="toggle">
+              <input type="checkbox" id="am-${img.id}" checked onchange="generate()">
+              <span class="slider"></span>
+            </label>
+            <span class="toggle-label">允许改写（allow_modify）</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function generate() {
+  const imagesConfig = images.map((img, idx) => {
+    const dp = (document.getElementById(`dp-${img.id}`)?.value || '').trim();
+    const ru = (document.getElementById(`ru-${img.id}`)?.value || '').trim();
+    const dep = (document.getElementById(`dep-${img.id}`)?.value || '').trim();
+    const upf = (document.getElementById(`upf-${img.id}`)?.value || '').trim();
+    const am = document.getElementById(`am-${img.id}`)?.checked ? 1 : 0;
+
+    const obj = { default_prompt: dp };
+    if (ru) obj.ref_urls = ru;
+    if (upf) obj.user_pic_for = upf;
+    if (dep) obj.depend_on = dep;
+    obj.allow_modify = am;
+    return obj;
+  });
+
+  const imagesEl = document.getElementById('imagesOutput');
+  if (images.length === 0) {
+    imagesEl.textContent = '（尚未添加图片）';
+    imagesEl.classList.add('empty');
+  } else {
+    imagesEl.textContent = JSON.stringify(imagesConfig, null, 2);
+    imagesEl.classList.remove('empty');
+  }
+
+  // Video
+  const videoEnabled = document.getElementById('videoEnabled').checked;
+  document.getElementById('videoOutputSection').style.display = videoEnabled ? 'block' : 'none';
+  if (videoEnabled) {
+    const vp = (document.getElementById('videoPrompt')?.value || '').trim();
+    const ff = (document.getElementById('firstFrame')?.value || '').trim();
+    const ef = (document.getElementById('endFrame')?.value || '').trim();
+    const uptv = (document.getElementById('userPicToVideo')?.value || '').trim();
+    const va = document.getElementById('videoAllow')?.checked ? 1 : 0;
+
+    const vObj = { default_prompt: vp, allow_modify: va };
+    if (ff) vObj.start_frame_image_index = ff;
+    if (ef) vObj.end_frame_image_index = ef;
+    if (uptv) vObj.user_pic_to_video = uptv;
+
+    document.getElementById('videoOutput').textContent = JSON.stringify(vObj, null, 2);
+  }
+}
+
+function toggleVideo(enabled) {
+  document.getElementById('videoFields').style.display = enabled ? 'block' : 'none';
+  document.getElementById('videoDisabledHint').style.display = enabled ? 'none' : 'block';
+  generate();
+}
+
+function copyOutput(outputId, btnId) {
+  const text = document.getElementById(outputId).textContent;
+  if (!text || text.startsWith('（')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(btnId);
+    btn.classList.add('copied');
+    btn.innerHTML = `<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> 已复制`;
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = `<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> 复制`;
+    }, 2000);
+  });
+}
+
+// 初始化一张图
+addImage();
+</script>
+</body>
+</html>
